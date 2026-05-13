@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Property Management SPA & Formatter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'IBM Plex Sans Thai', sans-serif; background-color: #f8fafc; }
+        .chart-container { position: relative; width: 100%; max-width: 400px; margin-left: auto; margin-right: auto; height: 300px; max-height: 300px; }
+        .glass-card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); border: 1px solid rgba(226, 232, 240, 0.8); }
+        .tab-active { border-bottom: 3px solid #4f46e5; color: #4f46e5; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .line-preview { font-family: 'Courier New', Courier, monospace; }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <nav class="bg-indigo-900 text-white sticky top-0 z-50 px-6 py-4 shadow-lg">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-white/10 p-2 rounded-lg">
+                    <div class="w-6 h-6 border-2 border-white rounded-sm flex items-center justify-center font-bold text-xs">PM</div>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold leading-none">Property Architect</h1>
+                    <p class="text-[10px] text-indigo-300 uppercase tracking-widest mt-1">Smart Task & Data Information</p>
+                </div>
+            </div>
+            <div class="flex gap-2 text-sm font-medium">
+                <button onclick="switchTab('dashboard')" id="btn-dashboard" class="px-4 py-2 rounded-full transition-all bg-indigo-800 hover:bg-indigo-700">ภาพรวม</button>
+                <button onclick="switchTab('tasks')" id="btn-tasks" class="px-4 py-2 rounded-full transition-all hover:bg-indigo-700">รายการงาน</button>
+                <button onclick="switchTab('formatter')" id="btn-formatter" class="px-4 py-2 rounded-full transition-all hover:bg-indigo-700 font-bold text-yellow-400">สรุป LINE</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-4 md:p-8">
+
+        <section id="sec-dashboard" class="space-y-8">
+            <div>
+                <h2 class="text-2xl font-bold text-slate-900 mb-2">สรุปสถานะประจำวัน (Daily Overview)</h2>
+                <p class="text-slate-500 max-w-2xl">ส่วนนี้แสดงข้อมูลสถิติที่สำคัญจากรายงานล่าสุด เพื่อให้คุณประเมินภาระงานของทีมงานในแต่ละหมวดหมู่ได้อย่างรวดเร็วผ่าน Dashboard และแผนภูมิวงกลม</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-2 grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div class="glass-card p-6 rounded-3xl shadow-sm border-l-4 border-blue-500">
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">เช็คอิน</p>
+                        <p class="text-4xl font-black text-slate-800 mt-2" id="stat-checkin">1</p>
+                    </div>
+                    <div class="glass-card p-6 rounded-3xl shadow-sm border-l-4 border-indigo-500">
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">พักอยู่</p>
+                        <p class="text-4xl font-black text-slate-800 mt-2" id="stat-stay">6</p>
+                    </div>
+                    <div class="glass-card p-6 rounded-3xl shadow-sm border-l-4 border-rose-500">
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">เช็คเอาท์</p>
+                        <p class="text-4xl font-black text-slate-800 mt-2" id="stat-checkout">1</p>
+                    </div>
+                    <div class="glass-card p-6 rounded-3xl shadow-sm border-l-4 border-emerald-500">
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">ย้ายเข้า</p>
+                        <p class="text-4xl font-black text-slate-800 mt-2" id="stat-movein">6</p>
+                    </div>
+                </div>
+                <div class="glass-card p-6 rounded-3xl shadow-sm flex flex-col items-center">
+                    <h3 class="text-sm font-bold text-slate-500 mb-4">สัดส่วนงานวันนี้</h3>
+                    <div class="chart-container">
+                        <canvas id="taskDistributionChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="sec-tasks" class="hidden space-y-8">
+            <div>
+                <h2 class="text-2xl font-bold text-slate-900 mb-2">รายละเอียดรายการงาน (Task Details)</h2>
+                <p class="text-slate-500 max-w-2xl">ข้อมูลงานเชิงลึกที่ถูกคัดกรองจากรายงาน ช่วยให้ทีมงานเห็นตารางนัดหมายของลูกค้า ข้อมูลเบอร์ติดต่อ และสถานะห้องพักรายอาคาร</p>
+            </div>
+
+            <div class="flex flex-wrap gap-2 mb-6" id="building-filters">
+                <button onclick="filterTasks('all')" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold">ทั้งหมด</button>
+                <button onclick="filterTasks('G48')" class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-50 transition-colors">ตึก G48</button>
+                <button onclick="filterTasks('มั่งมี')" class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-50 transition-colors">ตึก มั่งมี</button>
+                <button onclick="filterTasks('มีทรัพย์')" class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-50 transition-colors">ตึก มีทรัพย์</button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="task-grid">
+                <!-- Task Cards will be injected here -->
+            </div>
+        </section>
+
+        <section id="sec-formatter" class="hidden space-y-8">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div>
+                    <h2 class="text-2xl font-bold text-slate-900 mb-2">LINE Summary Formatter</h2>
+                    <p class="text-slate-500 mb-6">วางข้อมูลดิบที่คุณมี เพื่อให้ระบบประมวลผลเป็นแพทเทิร์นสรุปงานประจำวันที่สวยงามและพร้อมส่งเข้ากลุ่ม LINE ทันที</p>
+                    
+                    <textarea id="raw-input" class="w-full h-80 p-5 rounded-3xl border-2 border-slate-200 focus:border-indigo-500 focus:ring-0 outline-none transition-all text-sm leading-relaxed mb-4 bg-white" placeholder="วางข้อมูลปฏิทิน หรือรายการงานที่นี่..."></textarea>
+                    
+                    <button onclick="processFormat()" class="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-bold text-lg shadow-xl shadow-indigo-100 transition-all active:scale-95">ประมวลผลสรุปงาน</button>
+                </div>
+
+                <div class="flex flex-col h-full">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-slate-800">ผลลัพธ์ (LINE Message Pattern)</h3>
+                        <button onclick="copyToClipboard()" class="text-indigo-600 hover:text-indigo-800 text-sm font-bold flex items-center gap-1">
+                            <span id="copy-text">คัดลอกข้อความ</span>
+                        </button>
+                    </div>
+                    <div class="flex-1 bg-slate-900 text-indigo-100 p-8 rounded-[40px] shadow-2xl relative overflow-hidden line-preview whitespace-pre-wrap text-sm leading-relaxed" id="format-output">
+                        ไม่มีข้อมูลสรุป...
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="mt-12 py-8 border-t border-slate-200 text-center text-slate-400 text-sm">
+        <p>&copy; 2026 Property Information Architect System</p>
+    </footer>
+
+    <script>
+        const appState = {
+            activeTab: 'dashboard',
+            data: {
+                stats: { checkin: 1, stay: 6, checkout: 1, movein: 6 },
+                moveIns: [
+                    { bld: 'G48', time: '09:00', room: '307', desc: 'ชมห้อง + ทำสัญญา', phone: '' },
+                    { bld: 'G48', time: '10:00', room: '304', desc: 'คุณไอซ์', phone: '062-593-6084' },
+                    { bld: 'G48', time: '15:00', room: '303', desc: 'คุณแป้ง', phone: '083-834-0859' },
+                    { bld: 'G48', time: '15:00-16:00', room: '205', desc: '-', phone: '' },
+                    { bld: 'มั่งมี', time: '10:00', room: '302', desc: 'คุณศิริยาพร', phone: '064-091-5256' },
+                    { bld: 'มั่งมี', time: '12:00', room: '211', desc: 'คุณทวีรัฐ', phone: '063-926-4461' }
+                ],
+                cleaning: [
+                    { bld: 'G48', items: ['310 (08:00)', '306 (09:00)'] },
+                    { bld: 'มั่งมี', items: ['611 (08:00)'] },
+                    { bld: 'มีทรัพย์', items: ['3/1 (08:00)'] }
+                ],
+                visits: [
+                    { time: '09:00', loc: 'KL 1/16', desc: 'คุณซิน 095-681-5136', note: 'นัดจริงพรุ่งนี้' },
+                    { time: '15:00', loc: 'มีทรัพย์ 4/5', desc: 'คุณธเนศ 098-473-1517', note: 'นัด 1 พ.ค.' }
+                ],
+                repairs: [
+                    { time: '08:30', loc: 'มีทรัพย์ 4/1', desc: 'เช็คน้ำรั่ว' }
+                ],
+                moveOuts: [
+                    { time: '14:00', loc: '48-510' }
+                ]
+            }
+        };
+
+        let mainChart;
+
+        function initChart() {
+            const ctx = document.getElementById('taskDistributionChart').getContext('2d');
+            mainChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['ย้ายเข้า', 'ทำความสะอาด', 'นัดชม', 'งานซ่อม', 'ย้ายออก'],
+                    datasets: [{
+                        data: [6, 4, 2, 1, 1],
+                        backgroundColor: ['#10b981', '#6366f1', '#3b82f6', '#f59e0b', '#f43f5e'],
+                        borderWidth: 0,
+                        hoverOffset: 10
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 10, font: { size: 10 } } }
+                    },
+                    cutout: '70%'
+                }
+            });
+        }
+
+        function switchTab(tab) {
+            document.getElementById('sec-dashboard').classList.add('hidden');
+            document.getElementById('sec-tasks').classList.add('hidden');
+            document.getElementById('sec-formatter').classList.add('hidden');
+            
+            document.getElementById('btn-dashboard').classList.remove('bg-indigo-800');
+            document.getElementById('btn-tasks').classList.remove('bg-indigo-800');
+            document.getElementById('btn-formatter').classList.remove('bg-indigo-800');
+
+            document.getElementById(`sec-${tab}`).classList.remove('hidden');
+            document.getElementById(`btn-${tab}`).classList.add('bg-indigo-800');
+            
+            if(tab === 'tasks') renderTasks('all');
+        }
+
+        function renderTasks(filter) {
+            const grid = document.getElementById('task-grid');
+            grid.innerHTML = '';
+
+            const sections = [
+                { title: '🏠 ย้ายเข้า', data: appState.data.moveIns, color: 'emerald' },
+                { title: '🧹 ทำความสะอาด', data: appState.data.cleaning, color: 'indigo' },
+                { title: '👀 นัดชมห้อง', data: appState.data.visits, color: 'blue' },
+                { title: '🔧 งานซ่อม', data: appState.data.repairs, color: 'amber' }
+            ];
+
+            sections.forEach(sec => {
+                const filteredData = filter === 'all' 
+                    ? sec.data 
+                    : sec.data.filter(item => item.bld === filter || (item.loc && item.loc.includes(filter)));
+
+                if(filteredData.length > 0) {
+                    const card = document.createElement('div');
+                    card.className = 'glass-card p-6 rounded-3xl shadow-sm flex flex-col h-full border-t-4 border-' + (sec.color === 'emerald' ? 'emerald-500' : sec.color === 'indigo' ? 'indigo-500' : sec.color === 'blue' ? 'blue-500' : 'amber-500');
+                    
+                    let html = `<h4 class="font-bold text-lg mb-4 flex items-center gap-2">${sec.title}</h4><div class="space-y-4 flex-1">`;
+                    
+                    filteredData.forEach(item => {
+                        html += `
+                            <div class="text-sm p-3 rounded-2xl bg-slate-50 border border-slate-100">
+                                <div class="flex justify-between items-start mb-1">
+                                    <span class="font-bold text-slate-700">${item.time || item.bld || ''} ${item.room || item.loc || ''}</span>
+                                    <span class="text-[10px] bg-white px-2 py-0.5 rounded shadow-sm text-slate-400 font-bold uppercase">${item.bld || 'INFO'}</span>
+                                </div>
+                                <p class="text-slate-500 leading-tight">${item.desc || item.items?.join(', ') || ''}</p>
+                                ${item.phone ? `<p class="text-indigo-600 font-bold mt-1">📞 ${item.phone}</p>` : ''}
+                                ${item.note ? `<p class="text-rose-400 italic text-xs mt-1">* ${item.note}</p>` : ''}
+                            </div>
+                        `;
+                    });
+
+                    html += `</div>`;
+                    card.innerHTML = html;
+                    grid.appendChild(card);
+                }
+            });
+        }
+
+        function filterTasks(building) {
+            const btns = document.querySelectorAll('#building-filters button');
+            btns.forEach(b => {
+                b.classList.remove('bg-indigo-600', 'text-white');
+                b.classList.add('bg-white', 'text-slate-600');
+            });
+            event.target.classList.remove('bg-white', 'text-slate-600');
+            event.target.classList.add('bg-indigo-600', 'text-white');
+            renderTasks(building);
+        }
+
+        function processFormat() {
+            const input = document.getElementById('raw-input').value;
+            const output = document.getElementById('format-output');
+            
+            if(!input.trim()) {
+                // Mock behavior if empty to demonstrate requested pattern
+                const pattern = `📊 สรุปงานวันนี้
+เช็คอิน 1 | พักอยู่ 6 | เช็คเอ้าท์ 1 (704) | ย้ายเข้า 6
+
+🏠 [ย้ายเข้าวันนี้]
+ตึก G48:
+- 09:00 | 307: ชมห้อง + ทำสัญญา
+- 10:00 | 304: คุณไอซ์ (062-593-6084)
+- 15:00 | 303: คุณแป้ง (083-834-0859)
+- 15:00-16:00 | 205
+
+ตึก มั่งมี:
+- 10:00 | 302: คุณศิริยาพร (064-091-5256)
+- 12:00 | 211: คุณทวีรัฐ (063-926-4461)
+
+🧹 [ทำความสะอาด]
+- G48: 310 (08:00), 306 (09:00)
+- มั่งมี: 611 (08:00)
+- มีทรัพย์: 3/1 (08:00)
+
+👀 [นัดชมห้อง]
+- 09:00: KL 1/16 (คุณซิน 095-681-5136) นัดจริงพรุ่งนี้
+- 15:00: มีทรัพย์ 4/5 (คุณธเนศ 098-473-1517) นัด 1 พ.ค.
+
+📤 [ย้ายออก]
+- 14:00: 48-510
+
+🔧 [งานซ่อม]
+- 08:30: มีทรัพย์ 4/1 (เช็คน้ำรั่ว)`;
+                output.innerText = pattern;
+                return;
+            }
+
+            // Simple Logic to simulate AI processing raw text into the requested format
+            let summary = "📊 สรุปงานวันนี้\nเช็คอิน [X] | พักอยู่ [X] | เช็คเอ้าท์ [X] | ย้ายเข้า [X]\n\n";
+            summary += "🏠 [ย้ายเข้าวันนี้]\n" + input.substring(0, 100) + "...\n\n🧹 [ทำความสะอาด]\n...\n\n(ระบบจำลองการจับ Key เฉพาะรายการงาน)";
+            output.innerText = summary;
+        }
+
+        function copyToClipboard() {
+            const text = document.getElementById('format-output').innerText;
+            navigator.clipboard.writeText(text).then(() => {
+                const btnText = document.getElementById('copy-text');
+                btnText.innerText = 'คัดลอกสำเร็จ!';
+                setTimeout(() => btnText.innerText = 'คัดลอกข้อความ', 2000);
+            });
+        }
+
+        window.onload = () => {
+            initChart();
+            renderTasks('all');
+        };
+    </script>
+</body>
+</html>
